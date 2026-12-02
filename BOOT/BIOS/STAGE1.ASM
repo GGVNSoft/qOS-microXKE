@@ -1,8 +1,8 @@
 format binary as 'BIN'
-org 0x7C00
+org 0x7C00 + 90
 use16
 
-start:
+stage1:
     cli
     xor ax, ax
     mov ds, ax
@@ -10,6 +10,8 @@ start:
     mov ss, ax
     mov sp, 0x7C00
     sti
+
+    mov bp, dx                    
 
     
     mov dx, 0x3FB
@@ -31,24 +33,40 @@ start:
     mov al, 0x0B
     out dx, al
 
-    mov si, m_s1
+    mov si, m_vbr
     call puts
 
     
-    mov si, DAP
+    mov eax, [0x0514]
+    add eax, 8
+    mov [dap_lba], eax
+    mov dword [dap_lba + 4], 0
+
+    mov si, m_read
+    call puts
+
+    mov dl, [0x0510]
+    mov si, dap
     mov ah, 0x42
-    mov dl, 0x80
     int 0x13
+
+    pushf
+    mov si, m_returned
+    call puts
+    popf
     jc .err
 
-    mov si, m_ok
+    mov si, m_loaded
     call puts
+
+    mov dl, [0x0510]
     jmp 0x0000:0x7E00
 
 .err:
     mov si, m_err
     call puts
-.h: cli
+.h:
+    cli
     hlt
     jmp .h
 
@@ -63,7 +81,7 @@ puts:
     mov ah, al
 .w:
     mov dx, 0x3FD
-    in al, dx
+    in  al, dx
     test al, 0x20
     jz .w
     mov dx, 0x3F8
@@ -76,18 +94,55 @@ puts:
     pop ax
     ret
 
-m_s1  db 'S1', 13, 10, 0
-m_ok  db 'S1: ok', 13, 10, 0
-m_err db 'S1: DISK ERR', 13, 10, 0
+m_vbr  db 'VBR: start', 13, 10, 0
+m_read db 'VBR: reading STAGE2', 13, 10, 0
+m_err  db 'VBR: DISK ERR', 13, 10, 0
+m_returned db 'VBR: INT13 returned', 13, 10, 0
+m_loaded   db 'VBR: STAGE2 loaded', 13, 10, 0
 
 align 4
-DAP:
+dap:
     db 16
     db 0
-    dw 16
+    dw 63                         
     dw 0x7E00
     dw 0x0000
-    dq 1
+dap_lba:
+    dq 0
 
-times 510-($-$$) db 0
-dw 0xAA55
+print_hex:
+    push ax
+    push bx
+
+    mov bl, al
+    shr al, 4
+    call .digit
+
+    mov al, bl
+    and al, 0x0F
+    call .digit
+
+    pop bx
+    pop ax
+    ret
+
+.digit:
+    cmp al, 9
+    jbe .number
+    add al, 'A' - 10
+    jmp .output
+
+.number:
+    add al, '0'
+
+.output:
+    mov ah, al
+.wait:
+    mov dx, 0x3FD
+    in al, dx
+    test al, 0x20
+    jz .wait
+    mov dx, 0x3F8
+    mov al, ah
+    out dx, al
+    ret
