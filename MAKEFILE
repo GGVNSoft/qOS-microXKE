@@ -3,6 +3,7 @@ CC      = gcc
 LD      = ld
 OBJCOPY = objcopy
 QEMU    = qemu-system-x86_64
+PYTHON  = python3
 
 INCLUDES = -IINCLUDE \
            -IARCH/X64 \
@@ -41,17 +42,23 @@ OBJS     = $(ASM_OBJS) $(C_OBJS)
 
 all: QOS.IMG
 
-BUILD/FONT_DATA.C: FONT/FONT.PSF
-	@mkdir -p BUILD
-	xxd -i -n psf_font_data $< > $@
+# --- bootloader ---
+BOOT/BIOS/STAGE0.BIN: BOOT/BIOS/STAGE0.ASM
+	$(FASM) $< $@
+	@test $$(stat -c%s $@) -le 446 || { echo "STAGE0 > 446 bytes"; exit 1; }
 
 BOOT/BIOS/STAGE1.BIN: BOOT/BIOS/STAGE1.ASM
 	$(FASM) $< $@
-	@test $$(stat -c%s $@) -eq 512 || { echo "STAGE1 != 512 bytes"; exit 1; }
+	@test $$(stat -c%s $@) -le 420 || { echo "STAGE1 > 420 bytes"; exit 1; }
 
 BOOT/BIOS/STAGE2.BIN: BOOT/BIOS/STAGE2.ASM
 	$(FASM) $< $@
-	@test $$(stat -c%s $@) -le 8192 || { echo "STAGE2 > 8KB"; exit 1; }
+	@test $$(stat -c%s $@) -le 32256 || { echo "STAGE2 > 32KB"; exit 1; }
+
+# --- kernel ---
+BUILD/FONT_DATA.C: FONT/FONT.PSF
+	@mkdir -p BUILD
+	xxd -i -n psf_font_data $< > $@
 
 %.O: %.ASM
 	$(FASM) $< $@
@@ -64,19 +71,26 @@ KERNEL/KERNEL.ELF: $(OBJS) LINKER.ld
 
 KERNEL/KERNEL.BIN: KERNEL/KERNEL.ELF
 	$(OBJCOPY) -O binary $< $@
-	@test $$(stat -c%s $@) -le 65536 || { echo "KERNEL.BIN > 64KB"; exit 1; }
+	@test $$(stat -c%s $@) -le 262144 || { echo "KERNEL.BIN > 256 KB"; exit 1; }
 
-QOS.IMG: BOOT/BIOS/STAGE1.BIN BOOT/BIOS/STAGE2.BIN KERNEL/KERNEL.BIN
-	dd if=/dev/zero of=$@ bs=512 count=2880 status=none
-	dd if=BOOT/BIOS/STAGE1.BIN   of=$@ conv=notrunc status=none
-	dd if=BOOT/BIOS/STAGE2.BIN   of=$@ bs=512 seek=1  conv=notrunc status=none
-	dd if=KERNEL/KERNEL.BIN      of=$@ bs=512 seek=17 conv=notrunc status=none
+# --- final image: MBR + FAT32 + KERNEL.BIN ---
+QOS.IMG: BOOT/BIOS/STAGE0.BIN BOOT/BIOS/STAGE1.BIN BOOT/BIOS/STAGE2.BIN \
+         KERNEL/KERNEL.BIN TOOLS/MKFAT32.PY
+	$(PYTHON) TOOLS/MKFAT32.PY \
+	    --stage0 BOOT/BIOS/STAGE0.BIN \
+	    --stage1 BOOT/BIOS/STAGE1.BIN \
+	    --stage2 BOOT/BIOS/STAGE2.BIN \
+	    --kernel KERNEL/KERNEL.BIN \
+	    -o $@
 
+# --- run ---
 run: QOS.IMG
 	$(QEMU) -drive format=raw,file=QOS.IMG -m 256M -vga std \
 	    -device qemu-xhci -device usb-kbd -device usb-mouse \
-	    -serial stdio 2>&1 | tee serial.log
+	    -boot order=c \
+	    -serial file:serial.log
 
+# --- clean ---
 clean:
 	rm -f BOOT/BIOS/*.BIN KERNEL/*.ELF KERNEL/*.BIN \
 	      BUILD/*.C QOS.IMG QOS.PID serial.log
