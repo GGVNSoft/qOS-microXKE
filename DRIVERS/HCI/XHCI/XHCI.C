@@ -38,7 +38,7 @@ int xhci_init(u64 bar0) {
     xhci.pagesize = rd32((u32)xhci.caplength + 0x08);
     log_progress_tick();
 
-    (void)rd16; (void)rd8;   
+    (void)rd16; (void)rd8;
     return 0;
 }
 

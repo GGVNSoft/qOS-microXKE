@@ -23,9 +23,12 @@ void pic_init(void) {
     outb(PIC1_DATA, ICW4_8086); io_wait();
     outb(PIC2_DATA, ICW4_8086); io_wait();
 
-     
+
     outb(PIC1_DATA, 0xFF);
     outb(PIC2_DATA, 0xFF);
+
+
+    outb(PIC1_DATA, (u8)(inb(PIC1_DATA) & ~(1u << 2)));
 }
 
 void pic_eoi(u8 irq) {

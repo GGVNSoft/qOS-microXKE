@@ -10,7 +10,7 @@ start:
     mov ss, ax
     mov sp, 0x7C00
 
-    
+
     mov si, 0x7C00
     mov di, 0x0600
     mov cx, 0x100
@@ -20,10 +20,10 @@ start:
 
 relocated:
     sti
-    mov [0x0510], dl              
-    mov bp, dx                    
+    mov [0x0510], dl
+    mov bp, dx
 
-    
+
     mov dx, 0x3FB
     mov al, 0x80
     out dx, al
@@ -46,7 +46,7 @@ relocated:
     mov si, m_mbr
     call puts
 
-    
+
     mov si, 0x0600 + 446
     mov cx, 4
 .find:
@@ -59,14 +59,14 @@ relocated:
 
 .found:
     mov eax, [si + 8]
-    mov [0x0514], eax             
+    mov [0x0514], eax
     mov [dap_lba], eax
     mov dword [dap_lba + 4], 0
 
     mov si, m_found
     call puts
 
-    
+
     mov dl, [0x0510]
     mov si, dap
     mov ah, 0x42
@@ -76,7 +76,7 @@ relocated:
     mov si, m_ok
     call puts
 
-    
+
     mov ecx, [dap_lba]
     mov dl, [0x0510]
     jmp 0x0000:0x7C00

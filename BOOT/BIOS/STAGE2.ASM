@@ -22,7 +22,7 @@ BOOT_INFO_ADDR  equ 0x2000
 FAT_BUF_ADDR    equ 0x3000
 VBE_INFO_ADDR   equ 0x1000
 KERNEL_ADDR     equ 0x10000
-KERNEL_MAX_SIZE equ 0x000F0000       
+KERNEL_MAX_SIZE equ 0x000F0000
 
 stage2:
     cli
@@ -43,7 +43,7 @@ stage2:
     mov si, msg_start
     call puts
 
-    
+
     xor ax, ax
     mov dl, [boot_drive]
     int 0x13
@@ -52,14 +52,14 @@ stage2:
     mov es, ax
     cld
 
-    
+
     call fat32_init
     test al, al
     jnz fatal_fat
     mov si, msg_fat_init
     call puts
 
-    
+
     mov di, kernel_name
     call fat32_find_root
     test al, al
@@ -67,7 +67,7 @@ stage2:
     mov si, msg_kernel_found
     call puts
 
-    
+
     mov eax, [kernel_size]
     test eax, eax
     jz fatal_fat
@@ -86,7 +86,7 @@ stage2:
     mov si, msg_kernel_loaded
     call puts
 
-    
+
     mov ax, 0x2401
     int 0x15
     cld
@@ -96,13 +96,13 @@ stage2:
 
     in  al, 0x92
     or  al, 2
-    and al, 0xFE             
+    and al, 0xFE
     out 0x92, al
 
     mov si, msg_a20
     call puts
 
-    
+
     xor ax, ax
     mov es, ax
     mov ax, 0x4F02
@@ -128,9 +128,9 @@ stage2:
     mov si, msg_vbe
     call puts
 
-    
-    
-    
+
+
+
     mov eax, [VBE_INFO_ADDR + 0x28]
     mov [BOOT_INFO_ADDR + 0x00], eax
     mov dword [BOOT_INFO_ADDR + 0x04], 0
@@ -150,7 +150,7 @@ stage2:
     mov si, msg_binfo
     call puts
 
-    
+
     mov si, msg_pm
     call puts
 
@@ -182,31 +182,31 @@ pm32:
     mov al, 'P'
     out dx, al
 
-    
-    
-    
+
+
+
     xor eax, eax
     mov edi, 0x100000
     mov ecx, 0x6000 / 4
     rep stosd
 
-    
+
     mov dword [0x100000], 0x101003
 
-    
+
     mov dword [0x101000], 0x102003
     mov dword [0x101008], 0x103003
     mov dword [0x101010], 0x104003
     mov dword [0x101018], 0x105003
 
-    
+
     mov edi, 0x102000
-    mov eax, 0x00000083       
+    mov eax, 0x00000083
     mov ecx, 2048
 .fill_pd:
     mov dword [edi], eax
     add eax, 0x200000
-    add edi, 8                
+    add edi, 8
     dec ecx
     jnz .fill_pd
 
@@ -214,16 +214,16 @@ pm32:
     mov al, 'T'
     out dx, al
 
-    
+
     mov eax, cr4
     or  eax, 0x620
     mov cr4, eax
 
-    
+
     mov eax, 0x100000
     mov cr3, eax
 
-    
+
     mov ecx, 0xC0000080
     rdmsr
     or  eax, 0x100
@@ -233,8 +233,8 @@ pm32:
     mov al, 'L'
     out dx, al
 
-    
-    
+
+
     mov eax, cr0
     or  eax, 0x80000000
     mov cr0, eax
@@ -256,7 +256,7 @@ lm64:
     mov gs, ax
 
     mov dx, 0x3F8
-    
+
     mov al, 'E'
     out dx, al
 
@@ -377,7 +377,7 @@ fat32_init:
     mov al, [bx + 13]
     test al, al
     jz .bad
-    
+
     mov ah, al
     dec ah
     test al, ah
@@ -394,7 +394,7 @@ fat32_init:
     jz .bad
     mov [bpb_num_fats], al
 
-    
+
     mov ax, [bx + 22]
     test ax, ax
     jnz .bad
@@ -409,7 +409,7 @@ fat32_init:
     jb .bad
     mov [bpb_root_clus], eax
 
-    
+
     movzx eax, word [bpb_reserved]
     movzx ecx, byte [bpb_num_fats]
     mov edx, [bpb_fat_size]
@@ -555,9 +555,9 @@ fat32_find_root:
     mov al, [si + 11]
     cmp al, 0x0F
     je .skip_entry
-    test al, 0x08             
+    test al, 0x08
     jnz .skip_entry
-    test al, 0x10             
+    test al, 0x10
     jnz .skip_entry
 
     push si
@@ -650,7 +650,7 @@ fat32_load_file:
     test al, al
     jnz .error
 
-    
+
     mov eax, [bytes_left]
     cmp eax, 512
     jae .copy_full
@@ -667,7 +667,7 @@ fat32_load_file:
     rep movsb
     mov bx, di
 
-    
+
     test di, di
     jnz .no_wrap
     mov ax, es
@@ -739,9 +739,9 @@ dap_lba:
 align 8
 GDT:
     dq 0
-    dq 0x00CF9A000000FFFF       
-    dq 0x00AF9A000000FFFF       
-    dq 0x00CF92000000FFFF       
+    dq 0x00CF9A000000FFFF
+    dq 0x00AF9A000000FFFF
+    dq 0x00CF92000000FFFF
 GDT_END:
 
 GDT_PTR:

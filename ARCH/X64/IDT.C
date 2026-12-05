@@ -11,6 +11,7 @@ static irq_handler_t irq_handlers[16] = {0};
 extern void *isr_stub_table[];
 
 static void isr_dispatch(INT_FRAME *f);
+void syscall_dispatch(INT_FRAME *f);
 void (*isr_handler_ptr)(INT_FRAME *) = isr_dispatch;
 
 void irq_register(u8 irq, irq_handler_t h) {
@@ -34,6 +35,7 @@ void idt_init(void) {
     }
     for (int i = 0; i < 48; i++)
         idt_set_gate(i, (u64)isr_stub_table[i], 0x10, 0x8E);
+    idt_set_gate(0x80, (u64)isr_stub_table[48], 0x10, 0x8E);
 
     idtr.base  = (u64)&idt[0];
     idtr.limit = (u16)(sizeof(idt) - 1);
@@ -67,6 +69,7 @@ static const char *vec_name(u64 v) {
 }
 
 static void isr_dispatch(INT_FRAME *f) {
+    if (f->vector == 0x80) { syscall_dispatch(f); return; }
     if (f->vector >= 32 && f->vector < 48) {
         u8 irq = (u8)(f->vector - 32);
         if (irq_handlers[irq]) irq_handlers[irq](f);
@@ -85,4 +88,42 @@ static void isr_dispatch(INT_FRAME *f) {
     kprintf("=================\n");
     kprintf("microXKE: halted\n");
     for (;;) __asm__ volatile("cli; hlt");
+}
+
+
+#define SYS_WRITE 1
+#define SYS_PUTC  2
+#define SYS_PUTS  3
+#define SYS_EXIT  0x3C
+
+extern void serial_putc(char c);
+extern void console_putc(char c);
+
+void syscall_dispatch(INT_FRAME *f) {
+    u64 nr = f->rax;
+    u64 a1 = f->rdi;
+    u64 a2 = f->rsi;
+
+    switch (nr) {
+        case SYS_WRITE: {
+            const char *s = (const char *)(u64)a1;
+            u64 len = a2, i = 0;
+            if (s) { while (i < len) { serial_putc(s[i]); i++; } }
+            f->rax = i;
+        } break;
+        case SYS_PUTC: {
+            serial_putc((char)a1); f->rax = 1;
+        } break;
+        case SYS_PUTS: {
+            const char *s = (const char *)(u64)a1; u64 i = 0;
+            if (s) { while (s[i]) { serial_putc(s[i]); i++; } }
+            f->rax = i;
+        } break;
+        case SYS_EXIT:
+            f->rax = 0;
+            break;
+        default:
+            f->rax = (u64)-1;
+            break;
+    }
 }

@@ -4,17 +4,17 @@
 #define COM1 0x3F8
 static int mirror = 0;
 
- 
+
 extern void console_putc(char c);
 
 void serial_init(void) {
-    outb(COM1 + 1, 0x00);    
-    outb(COM1 + 3, 0x80);    
-    outb(COM1 + 0, 0x03);    
-    outb(COM1 + 1, 0x00);    
-    outb(COM1 + 3, 0x03);    
-    outb(COM1 + 2, 0xC7);    
-    outb(COM1 + 4, 0x0B);    
+    outb(COM1 + 1, 0x00);
+    outb(COM1 + 3, 0x80);
+    outb(COM1 + 0, 0x03);
+    outb(COM1 + 1, 0x00);
+    outb(COM1 + 3, 0x03);
+    outb(COM1 + 2, 0xC7);
+    outb(COM1 + 4, 0x0B);
 }
 
 void serial_mirror_to_console(int enable) { mirror = enable; }
@@ -47,4 +47,18 @@ void serial_dec(u64 v) {
     if (v == 0) { serial_putc('0'); return; }
     while (v && i > 0) { buf[--i] = '0' + (v % 10); v /= 10; }
     serial_puts(&buf[i]);
+}
+
+int serial_try_getc(int *out) {
+    if (!(inb(COM1 + 5) & 0x01)) return 0;
+    *out = inb(COM1);
+    return 1;
+}
+
+int serial_poll(void) {
+    int c;
+    if (!serial_try_getc(&c)) return 0;
+    if (c == '\r') c = '\n';
+    if (c == 0x7F) c = '\b';
+    return c;
 }

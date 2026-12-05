@@ -40,7 +40,7 @@ void pit_msleep(u32 ms) {
 }
 
 void pit_delay_us(u32 us) {
-     
+
     u64 target = g_ticks + ((u64)us * g_hz + 999999) / 1000000;
     while (g_ticks < target) cpu_relax();
 }

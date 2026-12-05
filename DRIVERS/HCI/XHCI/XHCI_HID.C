@@ -17,6 +17,7 @@ static u8   hid_buf[8]   __aligned(64);
 
 static u8 hid_slot = 0;
 static u8 hid_dci  = 0;
+static int hid_ready = 0;
 
  
 static u8  key_down[256]     = {0};
@@ -33,12 +34,14 @@ static int caps_lock  = 0;
 #define KEYQ_SIZE 64
 static int keyq[KEYQ_SIZE];
 static int kq_head = 0, kq_tail = 0;
+static u32 hid_keys = 0;
 
 static void keyq_push(int k) {
     int next = (kq_head + 1) % KEYQ_SIZE;
     if (next == kq_tail) return;          
     keyq[kq_head] = k;
     kq_head = next;
+    hid_keys++;
 }
 
 static int keyq_pop(void) {
@@ -105,27 +108,27 @@ static int key_special(u8 key) {
 static void hid_send_in(void) {
     if (hid_pending >= HID_RING_TRBS - 2) return;
 
-    if (hid_producer >= HID_RING_TRBS - 1) {
-        if (hid_pending > 0) return;
-
-         
-        volatile u32 dummy = *(volatile u32 *)((u8 *)(u64)xhci_get_base()
-                                               + (u32)xhci_get_caplength() + 0x04);
-        (void)dummy;
-        for (volatile int i = 0; i < 100000; i++) cpu_relax();
-
-        hid_producer = 0;
-        hid_cycle   ^= 1;
-        hid_ring[HID_RING_TRBS - 1].control =
-            (u32)hid_cycle | (1u << 1) | (TRB_LINK << 10);
-    }
-
     TRB *trb = &hid_ring[hid_producer];
     trb->param   = (u64)&hid_buf;
     trb->status  = sizeof(hid_buf);
     trb->control = (TRB_NORMAL << 10) | (1u << 5) | (u32)hid_cycle;
     hid_producer++;
     hid_pending++;
+
+    if (hid_producer >= HID_RING_TRBS - 1) {
+         
+
+
+
+
+
+
+        hid_ring[HID_RING_TRBS - 1].param   = (u64)&hid_ring[0];
+        hid_ring[HID_RING_TRBS - 1].control =
+            (u32)hid_cycle | (1u << 1) | (TRB_LINK << 10);
+        hid_producer = 0;
+        hid_cycle   ^= 1;
+    }
 
     u32 dboff = xhci_get_dboff();
     *(volatile u32 *)((u8 *)(u64)xhci_get_base() + dboff + 4 * hid_slot) = hid_dci;
@@ -143,6 +146,7 @@ static void hid_reset_ring(void) {
 
  
 int xhci_hid_init(u8 slot_id, u8 dci, u8 interval, u16 maxpacket) {
+    hid_ready = 0;
     hid_slot = slot_id;
     hid_dci  = dci;
     for (int i = 0; i < 256; i++) {
@@ -151,6 +155,7 @@ int xhci_hid_init(u8 slot_id, u8 dci, u8 interval, u16 maxpacket) {
     }
     shift_held = ctrl_held = caps_lock = 0;
     kq_head = kq_tail = 0;
+    hid_keys = 0;
 
     hid_reset_ring();
 
@@ -159,15 +164,6 @@ int xhci_hid_init(u8 slot_id, u8 dci, u8 interval, u16 maxpacket) {
                                    &hid_ring[0], interval) != 0) {
         log_progress_fail("xhci configure ep1", "cmd failed");
         return -1;
-    }
-    TRB evt;
-    if (xhci_wait_event(&evt) != 0) {
-        log_progress_fail("xhci configure ep1", "timeout");
-        return -2;
-    }
-    if (((evt.status >> 24) & 0xFF) != XHCI_CC_SUCCESS) {
-        log_progress_fail("xhci configure ep1", "controller error");
-        return -3;
     }
     log_progress_ok("xhci configure ep1");
 
@@ -188,6 +184,7 @@ int xhci_hid_init(u8 slot_id, u8 dci, u8 interval, u16 maxpacket) {
         log_progress_ok("xhci set idle");
 
     hid_send_in();
+    hid_ready = 1;
     return 0;
 }
 
@@ -253,6 +250,9 @@ static void process_repeat(u64 now) {
 }
 
  
+int xhci_hid_ready(void) { return hid_ready; }
+u32 xhci_hid_key_count(void) { return hid_keys; }
+
 int xhci_hid_poll(void) {
     u64 now = pit_ticks();
     TRB evt;
@@ -260,9 +260,10 @@ int xhci_hid_poll(void) {
     while (xhci_poll_event(&evt) == 0) {
         u8 evt_type = (u8)((evt.control >> 10) & 0x3F);
         u8 ep_id    = (u8)((evt.control >> 16) & 0x1F);
+        u8 slot_id  = (u8)((evt.control >> 24) & 0xFF);
         u8 cc       = (u8)((evt.status >> 24) & 0xFF);
 
-        if (evt_type != TRB_TRANSFER_EVENT || ep_id != hid_dci) continue;
+        if (evt_type != TRB_TRANSFER_EVENT || ep_id != hid_dci || slot_id != hid_slot) continue;
 
         if (hid_pending > 0) hid_pending--;
         if (cc != XHCI_CC_SUCCESS) { hid_send_in(); continue; }

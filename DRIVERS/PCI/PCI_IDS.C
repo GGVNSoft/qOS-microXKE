@@ -1,7 +1,7 @@
 #include "PCI_IDS.H"
 #include "PCI.H"
 
- 
+
 static const PCI_ID_ENTRY pci_vendors[] = {
     { 0x0000, "Unknown" },
     { 0x8086, "Intel Corporation" },
@@ -22,12 +22,12 @@ static const PCI_ID_ENTRY pci_vendors[] = {
     { 0x14E4, "Broadcom" },
     { 0x1969, "Atheros" },
     { 0x10DF, "Emulex" },
-    { 0x8086, "Intel" },           
+    { 0x8086, "Intel" },
 };
 
- 
+
 static const PCI_DEV_ENTRY pci_devices[] = {
-     
+
     { 0x8086, 0x1237, "440FX - 82441FX PMC [Natoma]" },
     { 0x8086, 0x7000, "82371SB PIIX3 ISA [Natoma/Triton II]" },
     { 0x8086, 0x7010, "82371SB PIIX3 IDE [Natoma/Triton II]" },
@@ -39,13 +39,13 @@ static const PCI_DEV_ENTRY pci_devices[] = {
     { 0x8086, 0x153A, "Ethernet Connection I217-LM" },
     { 0x8086, 0x2415, "82801AA AC'97 Audio Controller" },
 
-     
+
     { 0x1234, 0x1111, "QEMU Virtual Video Controller" },
     { 0x1B36, 0x000D, "QEMU XHCI Host Controller" },
     { 0x1B36, 0x000C, "QEMU PCIe Root Port" },
     { 0x1B36, 0x000E, "QEMU PCIe-to-PCI Bridge" },
 
-     
+
     { 0x1AF4, 0x1000, "Virtio network device" },
     { 0x1AF4, 0x1001, "Virtio block device" },
     { 0x1AF4, 0x1002, "Virtio memory balloon" },
@@ -60,12 +60,12 @@ static const PCI_DEV_ENTRY pci_devices[] = {
     { 0x1AF4, 0x1045, "Virtio 1.0 entropy" },
     { 0x1AF4, 0x1049, "Virtio 1.0 filesystem" },
 
-     
+
     { 0x80EE, 0xBEEF, "VirtualBox Graphics Adapter" },
     { 0x15AD, 0x0405, "VMware SVGA II Adapter" },
     { 0x15AD, 0x0779, "VMware USB 2.0 Controller" },
 
-     
+
     { 0x1013, 0x00B8, "CL-GD5446" },
     { 0x5333, 0x8811, "S3 86C764/765 [Trio32/64/64V+]" },
     { 0x10DE, 0x0000, "NVIDIA (specific model unknown)" },
@@ -75,7 +75,7 @@ static const PCI_DEV_ENTRY pci_devices[] = {
 static const u32 vendors_count = sizeof(pci_vendors) / sizeof(pci_vendors[0]);
 static const u32 devices_count = sizeof(pci_devices) / sizeof(pci_devices[0]);
 
- 
+
 const char *pci_vendor_name(u16 vendor) {
     for (u32 i = 0; i < vendors_count; i++)
         if (pci_vendors[i].id == vendor) return pci_vendors[i].name;

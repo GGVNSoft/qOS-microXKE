@@ -57,6 +57,7 @@ isr_noerr 28
 isr_err   29
 isr_err   30
 isr_noerr 31
+isr_noerr 0x80
 
 macro irq_stub n {
 isr_#n:
@@ -132,3 +133,4 @@ isr_stub_table:
     dq isr_24, isr_25, isr_26, isr_27, isr_28, isr_29, isr_30, isr_31
     dq isr_32, isr_33, isr_34, isr_35, isr_36, isr_37, isr_38, isr_39
     dq isr_40, isr_41, isr_42, isr_43, isr_44, isr_45, isr_46, isr_47
+    dq isr_0x80

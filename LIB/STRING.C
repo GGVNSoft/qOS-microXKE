@@ -2,13 +2,24 @@
 
 void *memset(void *d, int c, u64 n) {
     u8 *p = (u8 *)d;
-    while (n--) *p++ = (u8)c;
+    u8 v = (u8)c;
+    while (n && ((u64)p & 3)) { *p++ = v; n--; }
+    u32 w = (u32)v * 0x01010101u;
+    u32 *wp = (u32 *)p;
+    while (n >= 4) { *wp++ = w; n -= 4; }
+    p = (u8 *)wp;
+    while (n--) *p++ = v;
     return d;
 }
 
 void *memcpy(void *d, const void *s, u64 n) {
     u8 *dp = (u8 *)d;
     const u8 *sp = (const u8 *)s;
+    while (n && (((u64)dp | (u64)sp) & 3)) { *dp++ = *sp++; n--; }
+    u32 *wdp = (u32 *)dp;
+    const u32 *wsp = (const u32 *)sp;
+    while (n >= 4) { *wdp++ = *wsp++; n -= 4; }
+    dp = (u8 *)wdp; sp = (const u8 *)wsp;
     while (n--) *dp++ = *sp++;
     return d;
 }
@@ -18,7 +29,7 @@ void *memmove(void *d, const void *s, u64 n) {
     const u8 *sp = (const u8 *)s;
     if (dp == sp || n == 0) return d;
     if (dp < sp) {
-        while (n--) *dp++ = *sp++;
+        memcpy(d, s, n);
     } else {
         dp += n;
         sp += n;

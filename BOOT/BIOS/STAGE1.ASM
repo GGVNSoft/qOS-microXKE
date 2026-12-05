@@ -11,9 +11,9 @@ stage1:
     mov sp, 0x7C00
     sti
 
-    mov bp, dx                    
+    mov bp, dx
 
-    
+
     mov dx, 0x3FB
     mov al, 0x80
     out dx, al
@@ -36,7 +36,7 @@ stage1:
     mov si, m_vbr
     call puts
 
-    
+
     mov eax, [0x0514]
     add eax, 8
     mov [dap_lba], eax
@@ -104,7 +104,7 @@ align 4
 dap:
     db 16
     db 0
-    dw 63                         
+    dw 63
     dw 0x7E00
     dw 0x0000
 dap_lba:

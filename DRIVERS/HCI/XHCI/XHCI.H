@@ -20,7 +20,7 @@ typedef struct {
 int  xhci_init(u64 bar0);
 void xhci_dump(void);
 
- 
+
 u64 xhci_get_base(void);
 u8  xhci_get_caplength(void);
 u32 xhci_get_rtsoff(void);

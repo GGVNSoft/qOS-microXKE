@@ -18,4 +18,6 @@
 #define KEY_CTRL_L 0x111
 
 int xhci_hid_init(u8 slot_id, u8 dci, u8 interval, u16 maxpacket);
+int xhci_hid_ready(void);
+u32 xhci_hid_key_count(void);
 int xhci_hid_poll(void);

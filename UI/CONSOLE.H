@@ -16,3 +16,6 @@ u32  console_get_bg(void);
 u32  console_get_x(void);
 u32  console_get_y(void);
 void console_set_cursor(u32 x, u32 y);
+
+void console_rule(u32 color);
+void console_banner(const char *title, u32 color);

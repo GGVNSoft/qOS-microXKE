@@ -93,7 +93,7 @@ void pci_scan(void) {
         scan_bus((u8)bus);
 }
 
- 
+
 u64 pci_find_usb(u8 prog_if) {
     for (u16 bus = 0; bus < 256; bus++) {
         for (u8 slot = 0; slot < 32; slot++) {
@@ -130,3 +130,56 @@ u64 pci_find_usb(u8 prog_if) {
 }
 
 u64 pci_find_xhci(void) { return pci_find_usb(PCI_USB_XHCI); }
+
+int pci_find_class(u8 cls, u8 sub, u8 prog_if, u8 *bus, u8 *slot, u8 *func) {
+    for (u16 b = 0; b < 256; b++) {
+        for (u8 s = 0; s < 32; s++) {
+            u32 vd = pci_read32((u8)b, s, 0, 0);
+            if ((vd & 0xFFFF) == 0xFFFF) continue;
+
+            u32 ht_reg = pci_read32((u8)b, s, 0, 0x0C);
+            u8  ht = (u8)((ht_reg >> 16) & 0xFF);
+            u8  funcs = (ht & 0x80) ? 8 : 1;
+
+            for (u8 f = 0; f < funcs; f++) {
+                u32 vd2 = pci_read32((u8)b, s, f, 0);
+                if ((vd2 & 0xFFFF) == 0xFFFF) continue;
+
+                u32 cr = pci_read32((u8)b, s, f, 0x08);
+                u8  pi = (u8)((cr >>  8) & 0xFF);
+                u8  sb = (u8)((cr >> 16) & 0xFF);
+                u8  cl = (u8)((cr >> 24) & 0xFF);
+                if (cl == cls && sb == sub && pi == prog_if) {
+                    if (bus)  *bus  = (u8)b;
+                    if (slot) *slot = s;
+                    if (func) *func = f;
+                    return 0;
+                }
+            }
+        }
+    }
+    return -1;
+}
+
+u64 pci_bar0(u8 bus, u8 slot, u8 func) {
+    u32 bar0 = pci_read32(bus, slot, func, 0x10);
+    u64 base = (u64)(bar0 & ~0xFu);
+    if (((bar0 >> 1) & 0x3) == 0x2) {
+        u32 hi = pci_read32(bus, slot, func, 0x14);
+        base |= ((u64)hi << 32);
+    }
+    return base;
+}
+
+void pci_enable_device(u8 bus, u8 slot, u8 func) {
+    u32 cmd = pci_read32(bus, slot, func, 0x04);
+    cmd |= 0x6;                  
+    pci_write32(bus, slot, func, 0x04, cmd);
+}
+
+u64 pci_find_nvme(void) {
+    u8 b = 0, s = 0, f = 0;
+    if (pci_find_class(0x01, 0x08, 0x02, &b, &s, &f) != 0) return 0;
+    pci_enable_device(b, s, f);
+    return pci_bar0(b, s, f);
+}

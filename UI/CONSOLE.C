@@ -27,6 +27,7 @@ int console_init(u64 fb_addr, u32 w, u32 h, u32 pitch, u32 bpp,
 void console_clear(void) {
     if (!ready) return;
     video_fill(bg_color);
+    video_flip();
     cx = cy = 0;
 }
 
@@ -50,13 +51,14 @@ void console_putc(char c) {
     u32 fh = video_font_height();
 
     if (c == '\n') { cx = 0; cy += fh; goto wrap; }
-    if (c == '\r') { cx = 0; return; }
+    if (c == '\r') { cx = 0; video_flip(); return; }
     if (c == '\t') { for (int i = 0; i < 4; i++) console_putc(' '); return; }
     if (c == '\b') {
         if (cx >= fw) {
             cx -= fw;
             video_draw_glyph(psf_ascii_glyph(' '), cx, cy, fg_color, bg_color);
         }
+        video_flip();
         return;
     }
 
@@ -66,13 +68,14 @@ void console_putc(char c) {
 
 wrap:
     if (cy + fh > video_get_height()) scroll_one_line();
+    video_flip();
 }
 
 void console_puts(const char *s) {
     while (*s) console_putc(*s++);
 }
 
- 
+
 void console_printf(const char *fmt, ...) {
     va_list ap;
     va_start(ap, fmt);
@@ -84,7 +87,7 @@ void console_printf(const char *fmt, ...) {
         int width = 0;
         char pad = ' ';
         if (*fmt == '0') { pad = '0'; fmt++; }
-        while (*fmt >= '0' && *fmt <= '9') width = width * 10 + (*fmt++ - '0');
+        while (*fmt >= '0' && *fmt <= '9') { if (width < 1000000) width = width * 10 + (*fmt - '0'); fmt++; }
         while (*fmt == 'l' || *fmt == 'h') fmt++;
 
         switch (*fmt) {
@@ -93,10 +96,12 @@ void console_printf(const char *fmt, ...) {
             case 'd': {
                 int v = va_arg(ap, int);
                 char buf[16]; int n = 0;
-                if (v < 0) { console_putc('-'); v = -v; if (width) width--; }
-                if (v == 0) buf[n++] = '0';
-                while (v) { buf[n++] = '0' + (v % 10); v /= 10; }
-                while (n < width) buf[n++] = pad;
+                unsigned int u;
+                if (v < 0) { console_putc('-'); u = 0u - (unsigned int)v; if (width) width--; }
+                else u = (unsigned int)v;
+                if (u == 0) buf[n++] = '0';
+                while (u) { buf[n++] = '0' + (int)(u % 10u); u /= 10u; }
+                while (n < width && n < (int)sizeof(buf) - 1) buf[n++] = pad;
                 while (n--) console_putc(buf[n]);
                 fmt++;
             } break;
@@ -105,7 +110,7 @@ void console_printf(const char *fmt, ...) {
                 char buf[24]; int n = 0;
                 if (v == 0) buf[n++] = '0';
                 while (v) { buf[n++] = '0' + (v % 10); v /= 10; }
-                while (n < width) buf[n++] = pad;
+                while (n < width && n < (int)sizeof(buf) - 1) buf[n++] = pad;
                 while (n--) console_putc(buf[n]);
                 fmt++;
             } break;
@@ -115,7 +120,7 @@ void console_printf(const char *fmt, ...) {
                 char buf[20]; int n = 0;
                 if (v == 0) buf[n++] = '0';
                 while (v) { buf[n++] = D[v & 0xF]; v >>= 4; }
-                while (n < width) buf[n++] = pad;
+                while (n < width && n < (int)sizeof(buf) - 1) buf[n++] = pad;
                 while (n--) console_putc(buf[n]);
                 fmt++;
             } break;
@@ -139,17 +144,40 @@ done:
     va_end(ap);
 }
 
- 
+
 void console_print_markup(const char *s) {
     int gray = 0;
+    u32 base_fg = fg_color;
     while (*s) {
         if (s[0] == '*' && s[1] == '*') {
             gray = !gray;
-            console_set_fg(gray ? COLOR_GRAY : DEFAULT_FG);
+            console_set_fg(gray ? COLOR_GRAY : base_fg);
             s += 2;
         } else {
             console_putc(*s++);
         }
     }
-    console_set_fg(DEFAULT_FG);
+    console_set_fg(base_fg);
+}
+
+void console_rule(u32 color) {
+    if (!ready) return;
+    u32 w = video_get_width();
+    u32 fw = video_font_width();
+    u32 cols = w / fw;
+    u32 y = cy + video_font_height() / 2;
+    for (u32 x = 0; x < cols * fw; x++)
+        video_put_pixel(x, y, color);
+    console_putc('\n');
+}
+
+void console_banner(const char *title, u32 color) {
+    u32 saved = fg_color;
+    console_rule(color);
+    console_set_fg(color);
+    console_puts("  ");
+    console_puts(title);
+    console_putc('\n');
+    console_set_fg(saved);
+    console_rule(color);
 }

@@ -26,21 +26,21 @@ static inline u32 inl(u16 port) {
     return r;
 }
 
- 
+
 static inline void io_wait(void) { outb(0x80, 0); }
 
- 
+
 static inline void mb(void)         { __asm__ volatile("mfence" ::: "memory"); }
 static inline void rmb(void)        { __asm__ volatile("lfence" ::: "memory"); }
 static inline void wmb(void)        { __asm__ volatile("sfence" ::: "memory"); }
 static inline void cpu_relax(void)  { __asm__ volatile("pause" ::: "memory"); }
 
- 
+
 static inline void cli(void) { __asm__ volatile("cli"); }
 static inline void sti(void) { __asm__ volatile("sti"); }
 static inline void hlt(void) { __asm__ volatile("hlt"); }
 
- 
+
 static inline void delay_loop(u32 n) {
     for (volatile u32 i = 0; i < n; i++) cpu_relax();
 }

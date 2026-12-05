@@ -12,8 +12,8 @@ typedef struct {
     u8  ascii_to_glyph[128];
 } PSF_FONT;
 
- 
+
 int psf_init(PSF_FONT *f, const u8 *data, u32 len);
 
- 
+
 u32 psf_lookup_unicode(const PSF_FONT *f, u32 codepoint);
