@@ -1,6 +1,6 @@
 # QOS
 
-Hobby x86-64 OS "microXKE v0.2". BIOS -> VBE -> long mode -> IDT -> PCI -> xHCI ->
+not Hobby x86-64 OS "microXKE v0.2". BIOS -> VBE -> long mode -> IDT -> PCI -> xHCI ->
 USB HID keyboard -> shell. Read-write FAT32 filesystem in kernel, VFS layer with an
 in-memory RAMFS mounted at `/tmp`. No comments by design.
 
